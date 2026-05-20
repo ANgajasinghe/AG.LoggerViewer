@@ -2,6 +2,15 @@
 # Set default behavior to automatically normalize line endings.
 ###############################################################################
 * text=auto
+*.cs     text eol=crlf
+*.cshtml text eol=crlf
+*.razor  text eol=crlf
+*.csproj text eol=crlf
+*.sln    text eol=crlf
+*.json   text eol=lf
+*.js     text eol=lf
+*.css    text eol=lf
+*.md     text eol=lf
 
 ###############################################################################
 # Set default behavior for command prompt diff.

@@ -4,7 +4,7 @@ namespace AG.LoggerViewer.UI.Application.Common.Extensions
 {
     internal static class Json
     {
-        public static T FromJson<T>(this string value)
+        public static T? FromJson<T>(this string value)
         {
             return JsonConvert.DeserializeObject<T>(value);
         }
@@ -23,7 +23,7 @@ namespace AG.LoggerViewer.UI.Application.Common.Extensions
         public static T Clone<T>(this object value)
         {
             var val = value.ToJson();
-            return val.FromJson<T>();
+            return val.FromJson<T>()!;
         }
     }
 }

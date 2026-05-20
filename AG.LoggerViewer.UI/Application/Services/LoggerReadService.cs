@@ -192,11 +192,12 @@ namespace AG.LoggerViewer.UI.Application.Services
                 using (var file = new StreamReader(stream))
                 {
                    // var x = @"{"Timestamp":"2021-09-19T03:07:05.1993971+05:30","Level":"Information","MessageTemplate":"{State:l}","Properties":{"State":"Using the following options for Hangfire Server:\r\n    Worker count: 20\r\n    Listening queues: 'default'\r\n    Shutdown timeout: 00:00:15\r\n    Schedule polling interval: 00:00:15","SourceContext":"Hangfire.BackgroundJobServer","Application":"Cube360 WMS"},"Renderings":{"State":[{"Format":"l","Rendering":"Using the following options for Hangfire Server:\r\n    Worker count: 20\r\n    Listening queues: 'default'\r\n    Shutdown timeout: 00:00:15\r\n    Schedule polling interval: 00:00:15"}]}}"
-                    string ln;
+                    string? ln;
                     while ((ln = file.ReadLine()) != null)
                     {
                         var replacedData = Regex.Replace(ln , @"\\r\\n" ,",  ");
-                        list.Add(replacedData.FromJson<JsonLoggerModel>());
+                        var model = replacedData.FromJson<JsonLoggerModel>();
+                        if (model != null) list.Add(model);
                     }
                     
                     file.Close();
