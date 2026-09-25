@@ -6,14 +6,15 @@
     <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
     <GenerateEmbeddedFilesManifest>true</GenerateEmbeddedFilesManifest>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <PackageId>DMSSWE.LoggerViewer</PackageId>
     <Description>Logger ui serilog json template</Description>
     <PackageProjectUrl>https://github.com/ANgajasinghe/AG.LoggerViewer</PackageProjectUrl>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <NeutralLanguage>en</NeutralLanguage>
-    <Version>2.0.0</Version>
-    <AssemblyVersion>2.0.0.0</AssemblyVersion>
-    <FileVersion>2.0.0.0</FileVersion>
+    <Version>2.0.2</Version>
+    <AssemblyVersion>2.0.2.0</AssemblyVersion>
+    <FileVersion>2.0.2.0</FileVersion>
     <RepositoryUrl>https://github.com/ANgajasinghe/AG.LoggerViewer</RepositoryUrl>
     <RepositoryType>public</RepositoryType>
     <PackageTags>Serilog</PackageTags>

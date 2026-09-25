@@ -165,9 +165,12 @@
                     </div>
                     <div class="ag-chart-canvas-wrap">
                         <canvas id="agDonutChart"
+                                data-fatals="@Model.LoggerStats.FatalCount"
                                 data-errors="@Model.LoggerStats.ErrorCount"
                                 data-warnings="@Model.LoggerStats.WarningCount"
-                                data-infos="@Model.LoggerStats.InformationCount">
+                                data-infos="@Model.LoggerStats.InformationCount"
+                                data-debugs="@Model.LoggerStats.DebugCount"
+                                data-verboses="@Model.LoggerStats.VerboseCount">
                         </canvas>
                     </div>
                 </div>

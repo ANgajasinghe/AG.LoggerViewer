@@ -128,9 +128,12 @@
             data: {
                 labels: data.labels,
                 datasets: [
+                    { label: 'Fatal',   data: data.fatals,   backgroundColor: 'rgba(154,46,89,0.75)',   borderColor: '#9a2e59', borderWidth: 0, borderRadius: 2, borderSkipped: false },
                     { label: 'Error',   data: data.errors,   backgroundColor: 'rgba(242,73,92,0.75)',   borderColor: '#f2495c', borderWidth: 0, borderRadius: 2, borderSkipped: false },
                     { label: 'Warning', data: data.warnings, backgroundColor: 'rgba(255,152,48,0.75)',  borderColor: '#ff9830', borderWidth: 0, borderRadius: 2, borderSkipped: false },
-                    { label: 'Info',    data: data.infos,    backgroundColor: 'rgba(87,148,242,0.75)',  borderColor: '#5794f2', borderWidth: 0, borderRadius: 2, borderSkipped: false }
+                    { label: 'Info',    data: data.infos,    backgroundColor: 'rgba(87,148,242,0.75)',  borderColor: '#5794f2', borderWidth: 0, borderRadius: 2, borderSkipped: false },
+                    { label: 'Debug',   data: data.debugs,   backgroundColor: 'rgba(133,199,99,0.75)',  borderColor: '#85c763', borderWidth: 0, borderRadius: 2, borderSkipped: false },
+                    { label: 'Verbose', data: data.verboses, backgroundColor: 'rgba(141,147,161,0.75)', borderColor: '#8d93a1', borderWidth: 0, borderRadius: 2, borderSkipped: false }
                 ]
             },
             options: {
@@ -159,20 +162,25 @@
         var canvas = document.getElementById('agDonutChart');
         if (!canvas || typeof Chart === 'undefined') return;
 
-        var errors   = parseInt(canvas.dataset.errors   || '0', 10);
-        var warnings = parseInt(canvas.dataset.warnings || '0', 10);
-        var infos    = parseInt(canvas.dataset.infos    || '0', 10);
+        var levels = [
+            { label: 'Fatal',   count: parseInt(canvas.dataset.fatals   || '0', 10), bg: 'rgba(154,46,89,0.85)',  border: '#9a2e59' },
+            { label: 'Error',   count: parseInt(canvas.dataset.errors   || '0', 10), bg: 'rgba(242,73,92,0.85)',  border: '#f2495c' },
+            { label: 'Warning', count: parseInt(canvas.dataset.warnings || '0', 10), bg: 'rgba(255,152,48,0.85)', border: '#ff9830' },
+            { label: 'Info',    count: parseInt(canvas.dataset.infos    || '0', 10), bg: 'rgba(87,148,242,0.85)', border: '#5794f2' },
+            { label: 'Debug',   count: parseInt(canvas.dataset.debugs   || '0', 10), bg: 'rgba(133,199,99,0.85)', border: '#85c763' },
+            { label: 'Verbose', count: parseInt(canvas.dataset.verboses || '0', 10), bg: 'rgba(141,147,161,0.85)', border: '#8d93a1' }
+        ].filter(function (l) { return l.count > 0; });
 
-        if (errors + warnings + infos === 0) return;
+        if (levels.length === 0) return;
 
         new Chart(canvas, {
             type: 'doughnut',
             data: {
-                labels: ['Error', 'Warning', 'Info'],
+                labels: levels.map(function (l) { return l.label; }),
                 datasets: [{
-                    data: [errors, warnings, infos],
-                    backgroundColor: ['rgba(242,73,92,0.85)', 'rgba(255,152,48,0.85)', 'rgba(87,148,242,0.85)'],
-                    borderColor:     ['#f2495c', '#ff9830', '#5794f2'],
+                    data: levels.map(function (l) { return l.count; }),
+                    backgroundColor: levels.map(function (l) { return l.bg; }),
+                    borderColor:     levels.map(function (l) { return l.border; }),
                     borderWidth: 1.5,
                     hoverOffset: 6
                 }]

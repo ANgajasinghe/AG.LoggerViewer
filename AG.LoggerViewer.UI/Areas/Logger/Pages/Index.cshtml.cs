@@ -90,11 +90,14 @@ namespace AG.LoggerViewer.UI.Areas.Logger.Pages
             var byHour   = entries.GroupBy(x => x.Timestamp.Hour).ToDictionary(g => g.Key, g => g.ToList());
             var hours    = Enumerable.Range(0, 24).ToArray();
             var labels   = hours.Select(h => $"{h:D2}:00").ToArray();
+            var fatals   = hours.Select(h => byHour.TryGetValue(h, out var g) ? g.Count(x => x.Level == AgLoggerConst.Fatal)       : 0).ToArray();
             var errors   = hours.Select(h => byHour.TryGetValue(h, out var g) ? g.Count(x => x.Level == AgLoggerConst.Error)       : 0).ToArray();
             var warnings = hours.Select(h => byHour.TryGetValue(h, out var g) ? g.Count(x => x.Level == AgLoggerConst.Warning)     : 0).ToArray();
             var infos    = hours.Select(h => byHour.TryGetValue(h, out var g) ? g.Count(x => x.Level == AgLoggerConst.Information) : 0).ToArray();
+            var debugs   = hours.Select(h => byHour.TryGetValue(h, out var g) ? g.Count(x => x.Level == AgLoggerConst.Debug)       : 0).ToArray();
+            var verboses = hours.Select(h => byHour.TryGetValue(h, out var g) ? g.Count(x => x.Level == AgLoggerConst.Verbose)     : 0).ToArray();
 
-            return JsonSerializer.Serialize(new { labels, errors, warnings, infos });
+            return JsonSerializer.Serialize(new { labels, fatals, errors, warnings, infos, debugs, verboses });
         }
     }
 }

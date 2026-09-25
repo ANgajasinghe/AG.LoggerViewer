@@ -28,6 +28,7 @@ namespace AG.LoggerViewer.UI
         {
             // Auth is the host application's responsibility.
             // Place your own auth middleware BEFORE calling UseAgLogger().
+            app.MapRazorPages();
             return app;
         }
     }

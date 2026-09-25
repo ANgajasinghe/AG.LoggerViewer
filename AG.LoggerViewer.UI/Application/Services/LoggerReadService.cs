@@ -73,9 +73,12 @@ namespace AG.LoggerViewer.UI.Application.Services
             return new LoggerStatsModel
             {
                 NumberOfLines = fileData.Count,
-                ErrorCount = fileData.Where(x => x.Level == "Error").ToList().Count,
-                InformationCount = fileData.Where(x => x.Level == "Information").ToList().Count,
-                WarningCount = fileData.Where(x => x.Level == "Warning").ToList().Count
+                FatalCount = fileData.Where(x => x.Level == AgLoggerConst.Fatal).ToList().Count,
+                ErrorCount = fileData.Where(x => x.Level == AgLoggerConst.Error).ToList().Count,
+                WarningCount = fileData.Where(x => x.Level == AgLoggerConst.Warning).ToList().Count,
+                InformationCount = fileData.Where(x => x.Level == AgLoggerConst.Information).ToList().Count,
+                DebugCount = fileData.Where(x => x.Level == AgLoggerConst.Debug).ToList().Count,
+                VerboseCount = fileData.Where(x => x.Level == AgLoggerConst.Verbose).ToList().Count
             };
         }
 
@@ -195,7 +198,7 @@ namespace AG.LoggerViewer.UI.Application.Services
                     string? ln;
                     while ((ln = file.ReadLine()) != null)
                     {
-                        var replacedData = Regex.Replace(ln , @"\\r\\n" ,",  ");
+                        var replacedData = Regex.Replace(ln , @"\\r\\n" ,"\\n");
                         var model = replacedData.FromJson<JsonLoggerModel>();
                         if (model != null) list.Add(model);
                     }

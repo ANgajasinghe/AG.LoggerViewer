@@ -20,6 +20,5 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthorization();
 app.UseAgLogger();
-app.MapRazorPages();
 
 app.Run();
