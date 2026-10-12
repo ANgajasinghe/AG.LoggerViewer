@@ -1,4 +1,4 @@
-﻿using AG.LoggerViewer.UI.Application.Common;
+using AG.LoggerViewer.UI.Application.Common;
 using AG.LoggerViewer.UI.Application.Services;
 using AG.LoggerViewer.UI.Application.Util;
 using Microsoft.AspNetCore.Builder;
@@ -16,7 +16,7 @@ namespace AG.LoggerViewer.UI
             var loggerUtility = configuration.GetSection("AgLoggerViewer").Get<LoggerUtility>();
 
             if (loggerUtility == null)
-                throw new AgLoggerExceptions("Cannot read logger utility, Please add {LoggerUtility} section");
+                throw new AgLoggerExceptions("Cannot read logger utility. Please add AgLoggerViewer section to appsettings.");
 
             services.AddSingleton(loggerUtility);
             services.AddSingleton<DateTimeService>();
@@ -24,11 +24,11 @@ namespace AG.LoggerViewer.UI
             return services;
         }
 
-        public static IApplicationBuilder UseAgLogger(this IApplicationBuilder app)
+        public static WebApplication UseAgLogger(this WebApplication app)
         {
-            app.UseStaticFiles();
-            app.UseEndpoints(endpoints => { endpoints.MapRazorPages(); });
-
+            // Auth is the host application's responsibility.
+            // Place your own auth middleware BEFORE calling UseAgLogger().
+            app.MapRazorPages();
             return app;
         }
     }

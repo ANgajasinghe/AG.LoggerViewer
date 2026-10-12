@@ -1,196 +1,277 @@
-﻿@page
+@page
 @using AG.LoggerViewer.UI.Application.Common
+@using AG.LoggerViewer.UI.Application.Common.Models
+@using AG.LoggerViewer.UI.Components
+@using Newtonsoft.Json.Linq
 @model AG.LoggerViewer.UI.Areas.Logger.Pages.IndexModel
 @{
-    ViewData["Title"] = "Index";
+    ViewData["Title"] = "Logger Viewer";
     Layout = "_AGLayout";
+
+    string BadgeClass(string level) => level switch
+    {
+        AgLoggerConst.Error       => "ag-badge ag-badge--error",
+        AgLoggerConst.Warning     => "ag-badge ag-badge--warning",
+        AgLoggerConst.Information => "ag-badge ag-badge--info",
+        _                         => "ag-badge ag-badge--default"
+    };
 }
-@* <nav class="shadow-0 bg-light p-3"> *@
-@* *@
-@*     <div class="container-fluid"> *@
-@*         <div class="d-flex justify-content-between"> *@
-@*             <div> *@
-@*                 <b> Logger Path : </b> @_loggerUtility.LoggerPath<span>/*</span>@_loggerUtility.FileExtension *@
-@*             </div> *@
-@*             <div> *@
-@*             </div> *@
-@*             <div> *@
-@*                 <b> FIle Count : </b> @Model.FileCountFromLoggerPath *@
-@*             </div> *@
-@*         </div> *@
-@*     </div> *@
-@* *@
-@* </nav> *@
 
+<div class="ag-shell">
 
-<div id="mySidenav" class="sidenav shadow-3">
-    <a href="javascript:void(0)" class="closebtn" onclick="closeNav()">&times;</a>
+    <!-- ===================== SIDEBAR ===================== -->
+    <aside class="ag-sidebar" id="agSidebar">
 
-    <div class="container">
-        <div>
-            <div class="d-flex">
-                <label class="form-label" for="fromDate" style="width: 120px">From Date</label>
-                <input type="date"
-                       placeholder="From Date"
-                       style="width: 100%"
-                       class="form-control"
-                       id="fromDate"/>
-            </div>
-
-            <div class="d-flex mt-1">
-                <label class="form-label" for="toDate" style="width: 120px">To Date</label>
-                <input type="date"
-                       placeholder="To Date"
-                       style="width: 100%"
-                       class="form-control"
-                       id="toDate"/>
-            </div>
-
-            <div class="mt-2">
-                <a id="dateFilterLink" href="#" class="btn btn-primary w-100">
-                    Submit
-                </a>
-                @* <button type="submit" class="btn btn-primary w-100">Submit</button> *@
-            </div>
-
-
+        <div class="ag-sidebar-logo">
+            <div class="logo-icon"><i class="fas fa-stream"></i></div>
+            <span class="logo-text">Logger Viewer</span>
+            <span class="logo-version">v2.0</span>
         </div>
 
+        <div class="ag-sidebar-body">
 
-        <ul class="list-group mt-2 scroller-view">
-            @foreach (var fileData in Model.KeyValueDtos)
-            {
-                <a href="./Logger?file=@fileData.Key">
+            <div class="ag-filter-block">
+                <div class="ag-section-title">Date Filter</div>
+                <div class="ag-input-group">
+                    <label class="ag-input-label" for="agFromDate">From</label>
+                    <input type="date" id="agFromDate" class="ag-input"/>
+                </div>
+                <div class="ag-input-group">
+                    <label class="ag-input-label" for="agToDate">To</label>
+                    <input type="date" id="agToDate" class="ag-input"/>
+                </div>
+                <button id="agApplyFilter" class="ag-btn-filter">
+                    <i class="fas fa-filter" style="margin-right:5px;"></i>Apply Filter
+                </button>
+            </div>
 
-                    @if (Model.SelectedFileName != null && Model.SelectedFileName == fileData.Key)
-                    {
-                        <li class="list-group-item active" aria-current="true">@fileData.Key</li>
-                    }
-                    else
-                    {
-                        <li class="list-group-item" aria-current="true">@fileData.Key</li>
-                    }
-                </a>
-            }
+            <div class="ag-section-title">
+                Log Files
+                <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text-muted);">
+                    (@Model.FileCountFromLoggerPath)
+                </span>
+            </div>
 
-        </ul>
-    </div>
+            <ul class="ag-file-list">
+                @foreach (var fileData in Model.KeyValueDtos)
+                {
+                    var isActive = Model.SelectedFileName == fileData.Key;
+                    <li>
+                        <a href="./Logger?file=@fileData.Key">
+                            <div class="ag-file-item @(isActive ? "active" : "")">
+                                <i class="fas fa-file-alt"></i>@fileData.Key
+                            </div>
+                        </a>
+                    </li>
+                }
+            </ul>
 
+        </div>
+    </aside>
 
-</div>
+    <!-- ===================== MAIN ===================== -->
+    <div class="ag-main">
 
-<div class="container-fluid mt-3">
-    <div class="d-flex justify-content-between">
-
-        <div class="d-flex">
-            <button onclick="openNav()" class="btn btn-outline-primary">
+        <!-- Top bar -->
+        <header class="ag-topbar">
+            <button class="ag-sidebar-toggle-btn" id="agSidebarOpen" aria-label="Toggle sidebar">
                 <i class="fas fa-bars"></i>
             </button>
-            <h6 class="mt-3 ms-2 fw-bold">File Name : @Model.SelectedFileName - (@Model.JsonLoggerModels.Count)</h6>
-        </div>
+            <div class="ag-topbar-file">
+                <i class="fas fa-file-code"></i>
+                <span class="file-name">@(Model.SelectedFileName ?? "No file selected")</span>
+                <span class="entry-count">— @Model.JsonLoggerModels.Count entries</span>
+            </div>
+            <div class="ag-topbar-right">
+                <a href="./Logger?file=@Model.SelectedFileName" class="ag-btn-view" title="Reload">
+                    <i class="fas fa-redo-alt"></i>
+                </a>
+                <button class="ag-theme-toggle" id="agThemeToggle" title="Toggle theme">
+                    <i class="fas fa-sun"></i>
+                    <span>Light</span>
+                </button>
+            </div>
+        </header>
 
+        <div class="ag-content">
 
-        <div class="d-flex">
-            <a href="./Logger?file=@Model.SelectedFileName&filter=@AgLoggerConst.Error"
-               type="button" class="btn btn-sm btn-danger me-2">
-                Errors <span class="badge badge-light fs-6">@Model.LoggerStats.ErrorCount</span>
-            </a>
+            <!-- ===== ROW 1: Stat cards ===== -->
+            <div class="ag-stats-row">
 
-            <a href="./Logger?file=@Model.SelectedFileName&filter=@AgLoggerConst.Warning"
-               type="button" class="btn btn-sm btn-warning me-2">
-                Warnings <span class="badge badge-light fs-6">@Model.LoggerStats.WarningCount</span>
-            </a>
+                <div class="ag-stat-card ag-stat-card--total">
+                    <div class="ag-stat-header">
+                        <span class="ag-stat-label">Total Entries</span>
+                        <i class="fas fa-list ag-stat-icon"></i>
+                    </div>
+                    <div class="ag-stat-value">@Model.LoggerStats.NumberOfLines</div>
+                    <div class="ag-stat-sub">in selected file</div>
+                </div>
 
-            <a href="./Logger?file=@Model.SelectedFileName&filter=@AgLoggerConst.Information"
-               type="button" class="btn btn-sm btn-info me-2">
-                Information <span class="badge badge-light fs-6">@Model.LoggerStats.InformationCount</span>
-            </a>
-        </div>
-    </div>
+                @{
+                    var errActive  = Model.ActiveFilter == AgLoggerConst.Error       ? "ag-stat-card--active-error"   : "";
+                    var warnActive = Model.ActiveFilter == AgLoggerConst.Warning     ? "ag-stat-card--active-warning" : "";
+                    var infoActive = Model.ActiveFilter == AgLoggerConst.Information ? "ag-stat-card--active-info"    : "";
+                }
 
-    <div class="row mt-4">
-        <div class="col-sm-12">
+                <a href="./Logger?file=@Model.SelectedFileName&filter=@AgLoggerConst.Error"
+                   class="ag-stat-card ag-stat-card--error @errActive">
+                    <div class="ag-stat-header">
+                        <span class="ag-stat-label">Errors</span>
+                        <i class="fas fa-exclamation-circle ag-stat-icon"></i>
+                    </div>
+                    <div class="ag-stat-value">@Model.LoggerStats.ErrorCount</div>
+                    <div class="ag-stat-sub">@(errActive != "" ? "▶ active filter" : "click to filter")</div>
+                </a>
 
-            <div class="table-responsive">
-                <table class="table table-sm table-bordered">
-                    <thead class="bg-light">
-                    <tr>
-                        <th scope="col">#</th>
-                        <th scope="col">Date</th>
-                        <th scope="col">Level</th>
-                        <th scope="col">Action</th>
+                <a href="./Logger?file=@Model.SelectedFileName&filter=@AgLoggerConst.Warning"
+                   class="ag-stat-card ag-stat-card--warning @warnActive">
+                    <div class="ag-stat-header">
+                        <span class="ag-stat-label">Warnings</span>
+                        <i class="fas fa-exclamation-triangle ag-stat-icon"></i>
+                    </div>
+                    <div class="ag-stat-value">@Model.LoggerStats.WarningCount</div>
+                    <div class="ag-stat-sub">@(warnActive != "" ? "▶ active filter" : "click to filter")</div>
+                </a>
 
-                    </tr>
-                    </thead>
-                    <tbody>
-                    @for (var index = 1; index <= Model.JsonLoggerModels.Count; index++)
-                    {
-                        var loggerItem = Model.JsonLoggerModels[index - 1];
-                        <tr>
-                            <td>@index</td>
-                            <td>@loggerItem.Timestamp</td>
-                            <td>
-                                <span class="@loggerItem.GetBatchClasses()">@loggerItem.Level</span>
-                            </td>
-                            <td>
-                                <button type="button" class="btn btn-sm btn-outline-primary" data-mdb-toggle="modal" data-mdb-target="#detailMode__@index">
-                                    View
-                                </button>
+                <a href="./Logger?file=@Model.SelectedFileName&filter=@AgLoggerConst.Information"
+                   class="ag-stat-card ag-stat-card--info @infoActive">
+                    <div class="ag-stat-header">
+                        <span class="ag-stat-label">Info</span>
+                        <i class="fas fa-info-circle ag-stat-icon"></i>
+                    </div>
+                    <div class="ag-stat-value">@Model.LoggerStats.InformationCount</div>
+                    <div class="ag-stat-sub">@(infoActive != "" ? "▶ active filter" : "click to filter")</div>
+                </a>
 
-                                <!-- Modal -->
-                                <div class="modal fade"
-                                     data-mdb-backdrop="static"
-                                     data-mdb-keyboard="false" id="detailMode__@index" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
-                                    <div class="modal-dialog modal-dialog-centered modal-xl">
-                                        <div class="modal-content">
-                                            <div class="modal-header">
-                                                <h5 class="modal-title" id="exampleModalLabel">@loggerItem.Timestamp - @loggerItem.Level</h5>
-                                                <button type="button" class="btn-close" data-mdb-dismiss="modal" aria-label="Close"></button>
-                                            </div>
-                                            <div class="modal-body">
-                                                <component type="typeof(LoggerDataComponent)" render-mode="Static" param-jsonLoggerModel='@loggerItem'/>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </td>
-                        </tr>
-                    }
+            </div>
 
-                    </tbody>
-                </table>
+            <!-- ===== ROW 2: Charts ===== -->
+            <div class="ag-charts-row">
+
+                <!-- Timeline bar chart -->
+                <div class="ag-chart-panel">
+                    <div class="ag-chart-title">
+                        <i class="fas fa-chart-bar" style="margin-right:5px;color:var(--cyan);"></i>Log Activity by Hour
+                    </div>
+                    <div class="ag-chart-canvas-wrap">
+                        <canvas id="agTimelineChart" data-chart-data="@Model.ChartDataJson"></canvas>
+                    </div>
+                </div>
+
+                <!-- Level distribution donut -->
+                <div class="ag-chart-panel">
+                    <div class="ag-chart-title">
+                        <i class="fas fa-chart-pie" style="margin-right:5px;color:var(--purple);"></i>Level Distribution
+                    </div>
+                    <div class="ag-chart-canvas-wrap">
+                        <canvas id="agDonutChart"
+                                data-fatals="@Model.LoggerStats.FatalCount"
+                                data-errors="@Model.LoggerStats.ErrorCount"
+                                data-warnings="@Model.LoggerStats.WarningCount"
+                                data-infos="@Model.LoggerStats.InformationCount"
+                                data-debugs="@Model.LoggerStats.DebugCount"
+                                data-verboses="@Model.LoggerStats.VerboseCount">
+                        </canvas>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- ===== Active filter indicator ===== -->
+            @if (!string.IsNullOrEmpty(Model.ActiveFilter))
+            {
+                var barClass = Model.ActiveFilter switch
+                {
+                    AgLoggerConst.Error       => "ag-active-filter-bar ag-active-filter-bar--error",
+                    AgLoggerConst.Warning     => "ag-active-filter-bar ag-active-filter-bar--warning",
+                    AgLoggerConst.Information => "ag-active-filter-bar ag-active-filter-bar--info",
+                    _                         => "ag-active-filter-bar"
+                };
+                <div class="@barClass">
+                    <i class="fas fa-filter"></i>
+                    Showing <strong>@Model.ActiveFilter</strong> only
+                    — @Model.JsonLoggerModels.Count of @Model.LoggerStats.NumberOfLines entries
+                    <a href="./Logger?file=@Model.SelectedFileName" title="Clear filter">
+                        <i class="fas fa-times-circle"></i> Clear
+                    </a>
+                </div>
+            }
+
+            <!-- ===== Log Table ===== -->
+            <div class="ag-table-section">
+                <div class="ag-table-header">
+                    <span class="ag-table-title">
+                        <i class="fas fa-stream" style="margin-right:5px;"></i>Log Entries
+                    </span>
+                    <div class="ag-search-wrap">
+                        <i class="fas fa-search ag-search-icon"></i>
+                        <input type="search" id="agSearch" class="ag-search-input"
+                               placeholder="Search message or exception…" autocomplete="off" />
+                    </div>
+                    <span class="ag-table-meta" id="agSearchCount">@Model.JsonLoggerModels.Count records</span>
+                </div>
+                <div class="ag-table-scroll">
+                    <table class="ag-table">
+                        <thead>
+                            <tr>
+                                <th class="col-num">#</th>
+                                <th class="col-ts">Timestamp</th>
+                                <th class="col-level">Level</th>
+                                <th class="col-msg">Message</th>
+                                <th class="col-action"></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (var i = 0; i < Model.JsonLoggerModels.Count; i++)
+                            {
+                                var item = Model.JsonLoggerModels[i];
+                                var bc   = BadgeClass(item.Level);
+
+                                <tr data-entry-index="@i" data-search="@((item.MessageTemplate + " " + item.Exception).Trim())">
+                                    <td class="col-num">@(i + 1)</td>
+                                    <td class="col-ts">@item.Timestamp.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                                    <td class="col-level"><span class="@bc">@item.Level</span></td>
+                                    <td class="col-msg" title="@item.MessageTemplate">@item.MessageTemplate</td>
+                                    <td class="col-action">
+                                        <button type="button" class="ag-btn-view">
+                                            <i class="fas fa-angle-right"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+
+                                <template id="ag-entry-@i">
+                                    <component type="typeof(LoggerDataComponent)"
+                                               render-mode="Static"
+                                               param-JsonLoggerModel="@item"
+                                               param-BadgeClass="@bc" />
+                                </template>
+                            }
+                        </tbody>
+                    </table>
+                </div>
             </div>
 
         </div>
     </div>
-
 </div>
 
-<script>
+<!-- Detail panel -->
+<div class="ag-overlay" id="agPanelOverlay"></div>
+<aside class="ag-detail-panel" id="agDetailPanel">
+    <div class="ag-panel-header">
+        <i class="fas fa-file-medical-alt text-cyan"></i>
+        <span style="font-size:13px;font-weight:600;color:var(--text-primary);">Log Detail</span>
+        <div style="margin-left:auto;display:flex;gap:6px;">
+            <button class="ag-panel-icon-btn" id="agPanelExpand" title="Expand panel">
+                <i class="fas fa-expand-alt"></i>
+            </button>
+            <button class="ag-panel-icon-btn" id="agPanelClose" title="Close (Esc)">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+    </div>
+    <div class="ag-panel-body" id="agPanelBody"></div>
+</aside>
 
-
-document.getElementById('dateFilterLink').addEventListener('click', (e) => {
-  e.target.href = `./Logger?startDate=${document.getElementById('fromDate').value}&endDate=${document.getElementById('toDate').value}`;
-});
-
-const queryString = window.location.search;
-const urlParams = new URLSearchParams(queryString);
-const startDate = urlParams.get('startDate')
-const endDate = urlParams.get('endDate')
-
-if (startDate && endDate) {
-  document.getElementById('fromDate').value = startDate;
-  document.getElementById('toDate').value = endDate;
-}
-
-/* Set the width of the side navigation to 250px */
-function openNav() {
-  document.getElementById("mySidenav").style.width = "350px";
-}
-
-/* Set the width of the side navigation to 0 */
-function closeNav() {
-  document.getElementById("mySidenav").style.width = "0";
-}
-
-</script>
+<!-- Sidebar mobile overlay -->
+<div class="ag-overlay" id="agOverlay"></div>

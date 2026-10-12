@@ -1,23 +1,19 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>@ViewData["Title"] - AG.LoggerViewer</title>
-    <link rel="stylesheet" href="~/_content/AG.LoggerViewer.UI/lib/mdb/css/mdb.min.css"/>
-    <link rel="stylesheet" href="~/_content/AG.LoggerViewer.UI/styles.css"/>
-    <link rel="stylesheet" href="~/_content/AG.LoggerViewer.UI/lib/fontawesome/css/all.css"/>
-    <script src="~/_content/AG.LoggerViewer.UI/lib/mdb/js/mdb.min.js"></script>
+    <title>@ViewData["Title"] — AG Logger Viewer</title>
+    <link rel="stylesheet" href="~/_content/DMSSWE.LoggerViewer/lib/fontawesome/css/all.css"/>
+    <link rel="stylesheet" href="~/_content/DMSSWE.LoggerViewer/styles.css"/>
 </head>
-
 <body>
 
-    <main role="main" class="pb-3">
-        @RenderBody()
-    </main>
+    @RenderBody()
 
-
-
+    <script src="~/_content/DMSSWE.LoggerViewer/lib/chartjs/chart.umd.min.js"></script>
+    <script src="~/_content/DMSSWE.LoggerViewer/logger.js"></script>
+    @RenderSection("Scripts", required: false)
 
 </body>
 </html>

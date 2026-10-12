@@ -1,50 +1,149 @@
-﻿@using AG.LoggerViewer.UI.Application.Common
-@using AG.LoggerViewer.UI.Application.Common.Extensions
+@using System.Text.RegularExpressions
+@using AG.LoggerViewer.UI.Application.Common
 @using AG.LoggerViewer.UI.Application.Common.Models
-@using AG.LoggerViewer.UI.Application.Services
-@inject ILoggerReadService LoggerReadService;
+@using Newtonsoft.Json
+@using Newtonsoft.Json.Linq
 
-<div class="p-2" style="background-color: @GetBackGroundColor(JsonLoggerModel.Level)">
-    <small>
-        @JsonLoggerModel.Timestamp
-        <br>
-        Level:- @JsonLoggerModel.Level
-        <br>
-        Properties :-
-        <span style="white-space: pre-wrap">
-            @JsonLoggerModel.Properties.ToJson()
-        </span>
-        @if (!string.IsNullOrWhiteSpace(JsonLoggerModel.Exception))
-        {
-            <div>
-                Exception :-
-                <span style="white-space: pre-wrap">
-                    @JsonLoggerModel.Exception.ToJson()
-                </span>
-            </div>
-        }
-    </small>
+@{
+    var badgeCls = BadgeClass ?? GetDefaultBadgeClass(JsonLoggerModel.Level);
 
+    JObject? propsObj = null;
+    if (JsonLoggerModel.Properties != null)
+        propsObj = JsonLoggerModel.Properties is JObject jo ? jo : JObject.FromObject(JsonLoggerModel.Properties);
 
-</div>
-
-<hr>
-
-
-@code {
-
-    [Parameter]
-    public JsonLoggerModel JsonLoggerModel { get; set; }
-
-    public string GetBackGroundColor(string errorType)
+    string? renderingsJson = null;
+    if (JsonLoggerModel.Renderings != null)
     {
-        return errorType switch
-        {
-            AgLoggerConst.Error => "#FFEBEE",
-            AgLoggerConst.Warning => "#FFFDE7",
-            AgLoggerConst.Information => "#E1F5FE",
-            _ => ""
-            };
+        var raw = JsonConvert.SerializeObject(JsonLoggerModel.Renderings, Formatting.Indented);
+        if (raw != "null" && raw != "{}" && raw != "[]") renderingsJson = raw;
     }
 
+    var renderedMessage = RenderTemplate(JsonLoggerModel.MessageTemplate, propsObj);
+    /* Only show raw template row when it's meaningfully different (contains un-substituted tokens) */
+    var templateDiffers = renderedMessage != JsonLoggerModel.MessageTemplate
+                          && !string.IsNullOrWhiteSpace(JsonLoggerModel.MessageTemplate);
+}
+
+<!-- ── Header ─────────────────────────────────────── -->
+<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border);">
+    <span class="@badgeCls">@JsonLoggerModel.Level</span>
+    <span style="font-family:'Cascadia Code','Fira Code',monospace;font-size:12px;color:var(--text-secondary);">
+        @JsonLoggerModel.Timestamp.ToString("yyyy-MM-dd  HH:mm:ss.fff  zzz")
+    </span>
+</div>
+
+<!-- ── Message (rendered, human-readable) ────────── -->
+@if (!string.IsNullOrWhiteSpace(JsonLoggerModel.MessageTemplate))
+{
+    <div class="ag-panel-section">
+        <div class="ag-panel-section-label"><i class="fas fa-comment-alt"></i> Message</div>
+        <div class="ag-panel-message">@renderedMessage</div>
+        @if (templateDiffers)
+        {
+            <div class="ag-panel-template" style="margin-top:5px;">
+                <span style="opacity:0.45;font-size:9px;letter-spacing:.05em;text-transform:uppercase;margin-right:6px;">raw template</span>@JsonLoggerModel.MessageTemplate
+            </div>
+        }
+    </div>
+}
+
+<!-- ── Properties ─ key/value table, every field ── -->
+@if (propsObj != null && propsObj.HasValues)
+{
+    <div class="ag-panel-section">
+        <div class="ag-panel-section-label">
+            <i class="fas fa-tags"></i> Properties
+            <span style="font-weight:400;text-transform:none;letter-spacing:0;margin-left:2px;">(@propsObj.Count)</span>
+        </div>
+        <table class="ag-props-table">
+            <tbody>
+                @foreach (var prop in propsObj.Properties())
+                {
+                    <tr>
+                        <td class="prop-key">@prop.Name</td>
+                        <td class="prop-val">@FormatToken(prop.Value)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+<!-- ── Exception ─ plain text, scrollable ────────── -->
+@if (!string.IsNullOrWhiteSpace(JsonLoggerModel.Exception))
+{
+    <div class="ag-panel-section">
+        <div class="ag-panel-section-label" style="color:var(--red);">
+            <i class="fas fa-bug"></i> Exception
+        </div>
+        <div class="ag-exception-block">@JsonLoggerModel.Exception</div>
+    </div>
+}
+
+<!-- ── Renderings (rarely populated) ─────────────── -->
+@if (renderingsJson != null)
+{
+    <div class="ag-panel-section">
+        <div class="ag-panel-section-label"><i class="fas fa-code"></i> Renderings</div>
+        <div class="ag-panel-value" style="white-space:pre-wrap;color:var(--green);font-size:11px;">@renderingsJson</div>
+    </div>
+}
+
+@code {
+    [Parameter] public JsonLoggerModel JsonLoggerModel { get; set; } = default!;
+    [Parameter] public string? BadgeClass { get; set; }
+
+    private static string GetDefaultBadgeClass(string level)
+    {
+        return (level ?? "") switch
+        {
+            AgLoggerConst.Error       => "ag-badge ag-badge--error",
+            AgLoggerConst.Warning     => "ag-badge ag-badge--warning",
+            AgLoggerConst.Information => "ag-badge ag-badge--info",
+            _                         => "ag-badge ag-badge--default"
+        };
+    }
+
+    /*
+     * Substitute Serilog placeholders with real values.
+     * Rules:
+     *   {PropName}   → scalar value as string
+     *   {@PropName}  → for complex objects: "[PropName]" (readable placeholder, not JSON dump)
+     *   {PropName:format} → scalar value (format hint ignored)
+     * Complex objects (JObject/JArray) are intentionally NOT inlined into the message —
+     * they are already fully visible in the Properties table below.
+     */
+    private static string RenderTemplate(string template, JObject? props)
+    {
+        if (string.IsNullOrEmpty(template) || props == null) return template ?? "";
+
+        return Regex.Replace(template, @"\{(@?)(\w+)(?::[^}]*)?\}", m =>
+        {
+            var isDestructure = m.Groups[1].Value == "@";
+            var name  = m.Groups[2].Value;
+            var token = props[name];
+            if (token == null) return m.Value;
+
+            return token.Type switch
+            {
+                JTokenType.Null    => "(null)",
+                JTokenType.String  => token.ToString(),
+                JTokenType.Integer or JTokenType.Float or JTokenType.Boolean => token.ToString(),
+                /* Complex: show readable placeholder instead of JSON blob */
+                JTokenType.Object  => isDestructure ? $"[{name}]"    : token.ToString(Formatting.None),
+                JTokenType.Array   => isDestructure ? $"[{name}[{((JArray)token).Count}]]" : $"[{((JArray)token).Count} items]",
+                _                  => token.ToString()
+            };
+        });
+    }
+
+    private static string FormatToken(JToken token)
+    {
+        return token.Type switch
+        {
+            JTokenType.Object or JTokenType.Array => token.ToString(Formatting.Indented),
+            JTokenType.Null  => "(null)",
+            _ => token.ToString()
+        };
+    }
 }

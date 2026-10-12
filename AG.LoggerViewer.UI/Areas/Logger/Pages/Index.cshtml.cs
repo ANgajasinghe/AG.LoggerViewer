@@ -1,6 +1,8 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using AG.LoggerViewer.UI.Application.Common;
 using AG.LoggerViewer.UI.Application.Common.Dto;
 using AG.LoggerViewer.UI.Application.Common.Models;
@@ -23,32 +25,24 @@ namespace AG.LoggerViewer.UI.Areas.Logger.Pages
             _loggerReadService = loggerReadService;
         }
 
-
-        public string Message { get; set; }
-
+        public string? Message { get; set; }
         public int FileCountFromLoggerPath { get; set; }
-
-        public string SelectedFileName { get; set; }
+        public string? SelectedFileName { get; set; }
         public DateTime? StartDate { get; set; }
         public DateTime? EndDate { get; set; }
-        
-        
+        public List<KeyValueDto> KeyValueDtos { get; set; } = new();
+        public LoggerStatsModel LoggerStats { get; set; } = new();
+        public List<JsonLoggerModel> JsonLoggerModels { get; set; } = new();
+        public string ChartDataJson { get; set; } = "{}";
+        public string ActiveFilter { get; set; } = "";
 
-        public List<KeyValueDto> KeyValueDtos { get; set; } = new List<KeyValueDto>();
-
-        public LoggerStatsModel LoggerStats { get; set; }
-
-        public List<JsonLoggerModel> JsonLoggerModels { get; set; }
-
-        // public string loggerFileData
-
-        public IActionResult  OnGet(string file, string filter, DateTime? startDate, DateTime? endDate)
+        public IActionResult OnGet(string? file, string? filter, DateTime? startDate, DateTime? endDate)
         {
             try
             {
                 if (startDate != null && endDate != null)
                 {
-                    KeyValueDtos = _loggerReadService.GetFileNamesAndPathFromDateFilter(startDate,endDate);
+                    KeyValueDtos = _loggerReadService.GetFileNamesAndPathFromDateFilter(startDate, endDate);
                     StartDate = startDate;
                     EndDate = endDate;
                     file = _loggerReadService.GetFileNameFromDate(endDate);
@@ -56,7 +50,14 @@ namespace AG.LoggerViewer.UI.Areas.Logger.Pages
                 else
                     KeyValueDtos = _loggerReadService.GetTopMostFileNamesAndPath(20);
 
-                if (string.IsNullOrWhiteSpace(file)) file = _loggerReadService.GetTodayFileName();
+                if (string.IsNullOrWhiteSpace(file))
+                {
+                    var todayFile  = _loggerReadService.GetTodayFileName();
+                    var recentFiles = _loggerReadService.GetTopMostFileNamesAndPath(1);
+                    file = recentFiles.Any(f => f.Key == todayFile)
+                        ? todayFile
+                        : recentFiles.FirstOrDefault()?.Key ?? todayFile;
+                }
 
                 var loggerRes = _loggerReadService.ReadLoggerFileFromFileName(file);
 
@@ -69,21 +70,34 @@ namespace AG.LoggerViewer.UI.Areas.Logger.Pages
                 };
 
                 SelectedFileName = file;
-
+                ActiveFilter = filter ?? "";
                 LoggerStats = _loggerReadService.GetDailyLoggerStats(loggerRes);
                 FileCountFromLoggerPath = _loggerReadService.GetFilesFromLoggerPath().Length;
 
-             
+                ChartDataJson = BuildChartData(loggerRes);
+
                 return Page();
             }
             catch (Exception e)
             {
-                Console.WriteLine(e);
                 TempData["ErrorMessage"] = e.Message;
                 return RedirectToPage("./Error");
             }
         }
 
+        private static string BuildChartData(List<JsonLoggerModel> entries)
+        {
+            var byHour   = entries.GroupBy(x => x.Timestamp.Hour).ToDictionary(g => g.Key, g => g.ToList());
+            var hours    = Enumerable.Range(0, 24).ToArray();
+            var labels   = hours.Select(h => $"{h:D2}:00").ToArray();
+            var fatals   = hours.Select(h => byHour.TryGetValue(h, out var g) ? g.Count(x => x.Level == AgLoggerConst.Fatal)       : 0).ToArray();
+            var errors   = hours.Select(h => byHour.TryGetValue(h, out var g) ? g.Count(x => x.Level == AgLoggerConst.Error)       : 0).ToArray();
+            var warnings = hours.Select(h => byHour.TryGetValue(h, out var g) ? g.Count(x => x.Level == AgLoggerConst.Warning)     : 0).ToArray();
+            var infos    = hours.Select(h => byHour.TryGetValue(h, out var g) ? g.Count(x => x.Level == AgLoggerConst.Information) : 0).ToArray();
+            var debugs   = hours.Select(h => byHour.TryGetValue(h, out var g) ? g.Count(x => x.Level == AgLoggerConst.Debug)       : 0).ToArray();
+            var verboses = hours.Select(h => byHour.TryGetValue(h, out var g) ? g.Count(x => x.Level == AgLoggerConst.Verbose)     : 0).ToArray();
 
+            return JsonSerializer.Serialize(new { labels, fatals, errors, warnings, infos, debugs, verboses });
+        }
     }
 }
